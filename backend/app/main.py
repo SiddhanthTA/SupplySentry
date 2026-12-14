@@ -1,5 +1,7 @@
 from fastapi import FastAPI
 
+from app.api.routes.health import router as health_router
+
 app = FastAPI(
     title="SupplySentry API",
     description="Maritime supply-chain disruption intelligence and decision support.",
@@ -16,7 +18,4 @@ async def root() -> dict[str, str]:
     }
 
 
-@app.get("/api/v1/health", tags=["system"])
-async def health() -> dict[str, str]:
-    """Report API process liveness; database readiness is checked separately later."""
-    return {"status": "ok"}
+app.include_router(health_router, prefix="/api/v1")
