@@ -17,10 +17,22 @@ def test_liveness_endpoint() -> None:
     assert response.json() == {"status": "ok"}
 
 
-def test_readiness_endpoint_is_available() -> None:
+def test_readiness_endpoint(monkeypatch) -> None:
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            return False
+
+        def execute(self, statement):
+            return None
+
+    monkeypatch.setattr(
+        "app.api.routes.health.engine.connect",
+        lambda: FakeConnection(),
+    )
+
     response = client.get("/api/v1/health/ready")
-    assert response.status_code in (200, 503)
-    if response.status_code == 200:
-        assert response.json() == {"status": "ok", "database": "connected"}
-    else:
-        assert response.json()["detail"] == "Database is unavailable."
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "database": "connected"}
