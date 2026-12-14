@@ -1,0 +1,24 @@
+services:
+  db:
+    image: postgis/postgis:17-3.7
+    container_name: supplysentry-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-supplysentry}
+      POSTGRES_USER: ${POSTGRES_USER:-supplysentry_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - supplysentry_postgres_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-supplysentry_app} -d ${POSTGRES_DB:-supplysentry}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  supplysentry_postgres_data:
+    name: supplysentry_postgres_data
