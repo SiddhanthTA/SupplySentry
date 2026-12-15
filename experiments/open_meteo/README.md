@@ -82,3 +82,43 @@ Output: \`experiments/open_meteo/results_batch4/\`, containing one raw JSON resp
 These tests establish API response behaviour for the tested locations and collection times only. They do not establish forecast accuracy, long-term availability, navigational safety, vessel delays, or permission for commercial/production use. Re-check current Open-Meteo documentation and applicable terms before operational use.
 
 Official API documentation: https://open-meteo.com/en/docs/marine-weather-api
+
+
+## Batch 5: Temporal consistency and forecast revisions
+
+Run the same script on multiple collection dates:
+
+```powershell
+python experiments/open_meteo/batch5_temporal_consistency.py
+```
+
+Purpose: determine whether Open-Meteo returns repeatable data structures and how forecast values for the **same valid timestamps** change between collection sessions. This is a forecast-revision test, not a forecast-accuracy test.
+
+The batch performs four sequential eight-day requests at representative offshore samples:
+- East China Sea
+- Arabian Sea
+- Southern Red Sea
+- Southern Indian Ocean
+
+Each request uses UTC, `cell_selection=sea`, and the same eleven hourly marine variables used in earlier batches. The script records collection time, requested coordinates, API-returned grid coordinates, response metadata when present, units, timestamps, values, and null counts.
+
+**Run protocol**
+1. Run Batch 5 once and keep the generated output folder.
+2. Run the same command again on a later date, ideally at least 24 hours after the first run.
+3. Repeat for a third session if practical. Do not delete earlier session files between runs.
+4. Inspect `batch5_latest_summary.json` after each run. The first run has no prior session to compare; later runs compare against the latest earlier session found in the output folder.
+
+**Output**
+- `results_batch5/session_*.json`: immutable per-run snapshots.
+- `results_batch5/batch5_comparison_*.json`: comparison for the current run against the latest prior session.
+- `results_batch5/batch5_latest_summary.json`: compact latest-run result.
+
+**Interpretation rules**
+- Compare by matching valid timestamp strings, not by array position. Forecast windows advance between collection dates.
+- Numeric differences are absolute forecast revisions in each variable's returned unit. The summary reports overlap count, numeric pairs, excluded null/non-numeric pairs, changed pairs, mean absolute revision, and maximum absolute revision.
+- A forecast revision is not evidence that either forecast was wrong. Accuracy requires independent observed data, which this experiment does not collect.
+- Compare API-returned grid coordinates between sessions. If the grid cell changes, interpret value differences cautiously.
+- API metadata is recorded only when returned. Do not assume `generationtime_ms` is a model-run identifier.
+- Nulls remain null and are excluded from numeric comparisons.
+- These four samples are not continuous route coverage, vessel tracks, or navigational waypoints. The experiment does not infer vessel safety, shipment delays, ETA, or commercial-use permission.
+- A single session cannot establish temporal consistency. At least two sessions are needed; three sessions provide a more useful initial check.
