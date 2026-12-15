@@ -35,3 +35,29 @@ pytest tests/test_ukmto_client.py tests/test_ukmto_normalizer.py -q
 ```
 
 Tests use an in-memory HTTP transport. They do not contact UKMTO and do not establish live endpoint availability.
+
+
+## Historical snapshot validation
+
+A separate validation utility checks a previously saved JSON snapshot without
+contacting UKMTO or modifying the input file.
+
+From \`backend/\`:
+
+\`\`\`powershell
+python scripts/validate_ukmto_dataset.py --input path\\to\\ukmto.json
+\`\`\`
+
+By default, the report is written to
+\`backend/reports/ukmto_historical_validation.json\`. Override it with
+\`--output path\\to\\report.json\`.
+
+The report covers normalization outcomes, missing/blank key fields, invalid
+dates and coordinates, incomplete coordinate pairs, date-order anomalies,
+duplicate \`sitecoreId\` values, duplicate \`incidentNumber\` values, possible
+multiple source record IDs sharing an incident reference, and exact raw-record
+preservation. A shared incident number with multiple source IDs is only a
+candidate update relationship, not proof that the records are updates.
+
+This utility does not extract or verify events, assess shipment exposure, or
+establish current UKMTO endpoint availability.
