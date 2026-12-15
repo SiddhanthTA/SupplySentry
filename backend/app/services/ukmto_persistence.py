@@ -54,6 +54,7 @@ def persist_ukmto_batch(session: Session, batch: UKMTOFetchBatch) -> dict[str, i
 
     inserted = 0
     unchanged = 0
+    seen_in_batch: set[str] = set()
 
     for raw_record in batch.records:
         observation = normalize_record(
@@ -62,6 +63,11 @@ def persist_ukmto_batch(session: Session, batch: UKMTOFetchBatch) -> dict[str, i
             fetched_at=batch.fetched_at,
         )
         digest = _payload_hash(observation.raw_record)
+        if digest in seen_in_batch:
+            unchanged += 1
+            continue
+        seen_in_batch.add(digest)
+
         existing = session.scalar(
             select(SourceObservation).where(
                 SourceObservation.data_source_id == source.id,
