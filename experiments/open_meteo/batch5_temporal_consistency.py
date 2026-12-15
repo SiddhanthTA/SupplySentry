@@ -278,7 +278,7 @@ def compare_sessions(
 
 def main() -> None:
     collected_at = datetime.now(timezone.utc)
-    session_id = collected_at.strftime("%Y%m%dT%H%M%SZ")
+    session_id = collected_at.strftime("%Y%m%dT%H%M%S%fZ")
     prior_sessions = load_prior_sessions()
 
     print("=" * 76)
