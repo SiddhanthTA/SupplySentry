@@ -17,7 +17,7 @@ def build_location_report(
     collection_result: dict[str, Any],
 ) -> dict[str, Any]:
     """Enrich one successful batch result with persisted audit and quality data."""
-    if collection_result.get("status") != "succeeded":
+    if collection_result.get("status") not in {"succeeded", "partial"}:
         return dict(collection_result)
 
     run_id = collection_result.get("collection_run_id")
@@ -138,6 +138,7 @@ def build_batch_report(
         "batch_status": batch_result["status"],
         "locations_total": batch_result["locations_total"],
         "locations_succeeded": batch_result["locations_succeeded"],
+        "locations_partial": batch_result.get("locations_partial", 0),
         "locations_failed": batch_result["locations_failed"],
         "measurements_processed": batch_result["measurements_processed"],
         "persisted_measurement_rows": sum(
