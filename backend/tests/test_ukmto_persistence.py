@@ -85,7 +85,7 @@ def test_repeated_identical_payload_is_not_inserted_twice():
     assert observation_count == 1
     assert observation is not None
     assert observation.seen_count == 2
-    assert observation.last_seen_at == second_time
+    assert observation.last_seen_at.replace(tzinfo=UTC) == second_time
     assert run_count == 2
     session.close()
 
