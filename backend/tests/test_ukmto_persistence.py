@@ -5,7 +5,11 @@ from sqlalchemy.orm import Session
 
 from app.connectors.ukmto.client import UKMTOFetchBatch
 from app.models import CollectionRun, DataSource, SourceObservation
-from app.services.ukmto_persistence import persist_ukmto_batch
+from app.services.ukmto_persistence import (
+    fail_ukmto_collection,
+    persist_ukmto_batch,
+    start_ukmto_collection,
+)
 
 
 def _batch(records: list[dict], fetched_at: datetime) -> UKMTOFetchBatch:
@@ -119,4 +123,25 @@ def test_changed_payload_is_preserved_as_a_new_observation_version():
     assert observations[0].description == "Initial"
     assert observations[1].description == "Updated narrative"
     assert observations[0].source_record_id == observations[1].source_record_id
+    session.close()
+
+
+
+def test_failed_collection_attempt_is_recorded_with_error():
+    session = _session()
+    run_id = start_ukmto_collection(session)
+    session.commit()
+
+    fail_ukmto_collection(
+        session, run_id, TimeoutError("UKMTO request timed out")
+    )
+    session.commit()
+
+    run = session.get(CollectionRun, run_id)
+    assert run is not None
+    assert run.status == "failed"
+    assert run.completed_at is not None
+    assert run.error_message == "TimeoutError: UKMTO request timed out"
+    assert run.records_fetched == 0
+    assert run.records_inserted == 0
     session.close()
