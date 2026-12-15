@@ -30,14 +30,11 @@ def collect_marine_locations(
     forecast_days: int = 8,
     variables: tuple[str, ...] = DEFAULT_VARIABLES,
 ) -> dict[str, Any]:
-    """Collect a sequence of locations independently and return a batch summary.
-
-    Calls are deliberately sequential to keep request volume predictable.
-    A failed location is recorded and does not stop later locations.
-    Individual collection audit rows are committed by collect_marine_location.
-    """
+    """Collect locations independently and return a batch summary."""
     if not locations:
         raise ValueError("At least one marine location is required")
+    if not 1 <= forecast_days <= 16:
+        raise ValueError("forecast_days must be between 1 and 16")
 
     ids = [location.location_id for location in locations]
     if any(not isinstance(item, str) or not item.strip() for item in ids):
@@ -47,41 +44,28 @@ def collect_marine_locations(
 
     results: list[dict[str, Any]] = []
     for location in locations:
+        base = {
+            "location_id": location.location_id,
+            "name": location.name,
+            "requested_latitude": location.latitude,
+            "requested_longitude": location.longitude,
+        }
         try:
             collection = collect_marine_location(
-                session,
-                client,
-                location.latitude,
-                location.longitude,
-                forecast_days=forecast_days,
-                variables=variables,
+                session, client, location.latitude, location.longitude,
+                forecast_days=forecast_days, variables=variables,
             )
-            results.append(
-                {
-                    "location_id": location.location_id,
-                    "name": location.name,
-                    "status": "succeeded",
-                    **collection,
-                }
-            )
+            results.append({**base, "status": "succeeded", **collection})
         except Exception as exc:
-            results.append(
-                {
-                    "location_id": location.location_id,
-                    "name": location.name,
-                    "status": "failed",
-                    "error": f"{type(exc).__name__}: {exc}",
-                }
-            )
+            results.append({
+                **base,
+                "status": "failed",
+                "error": f"{type(exc).__name__}: {exc}",
+            })
 
     succeeded = sum(item["status"] == "succeeded" for item in results)
     failed = len(results) - succeeded
-    if failed == 0:
-        status = "succeeded"
-    elif succeeded == 0:
-        status = "failed"
-    else:
-        status = "partial"
+    status = "succeeded" if failed == 0 else "failed" if succeeded == 0 else "partial"
 
     return {
         "status": status,
