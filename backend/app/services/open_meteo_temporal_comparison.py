@@ -19,7 +19,7 @@ def compare_location_snapshots(
             MarineForecastSnapshot.requested_longitude == longitude,
         )
         .order_by(
-            MarineForecastSnapshot.first_seen_at.desc(),
+            MarineForecastSnapshot.last_seen_at.desc(),
             MarineForecastSnapshot.id.desc(),
         )
         .limit(2)
