@@ -18,7 +18,10 @@ def make_session():
     return Session(engine)
 
 
-def add_snapshot(session, source_id, *, created, digest, values, seen_count=1):
+def add_snapshot(
+    session, source_id, *, created, digest, values, seen_count=1,
+    forecast_start=None,
+):
     snapshot = MarineForecastSnapshot(
         data_source_id=source_id,
         collection_run_id=1,
@@ -39,9 +42,12 @@ def add_snapshot(session, source_id, *, created, digest, values, seen_count=1):
         last_seen_at=created,
         seen_count=seen_count,
     )
+    # Snapshot collection time and forecast-valid time are different concepts.
+    # Later forecasts can still contain overlapping valid timestamps.
+    valid_time_start = forecast_start or created
     snapshot.measurements = [
         MarineForecastMeasurement(
-            valid_at=created + timedelta(hours=hour),
+            valid_at=valid_time_start + timedelta(hours=hour),
             variable=variable,
             value=value,
             unit="m",
@@ -106,6 +112,7 @@ def test_two_snapshots_compare_changed_unchanged_null_and_added_cells():
             (2, "wave_height", None),
             (3, "wave_height", 3.0),
         ],
+        forecast_start=old_time,
     )
     session.commit()
     result = compare_location_snapshots(
@@ -130,8 +137,10 @@ def test_null_to_numeric_transition_is_counted_separately():
     now = datetime(2026, 12, 15, tzinfo=UTC)
     add_snapshot(session, source.id, created=now, digest="a" * 64,
                  values=[(0, "wave_height", None)])
-    add_snapshot(session, source.id, created=now + timedelta(hours=6), digest="b" * 64,
-                 values=[(0, "wave_height", 1.5)])
+    add_snapshot(
+        session, source.id, created=now + timedelta(hours=6), digest="b" * 64,
+        values=[(0, "wave_height", 1.5)], forecast_start=now,
+    )
     session.commit()
     result = compare_location_snapshots(
         session, location_id="east_china_sea", name="East China Sea",
