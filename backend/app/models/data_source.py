@@ -12,7 +12,7 @@ class DataSource(Base):
     __tablename__ = "data_sources"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    source_key: Mapped[str] = mapped_column(String(100), unique=True, index=True)
+    source_key: Mapped[str] = mapped_column(String(100), unique=True)
     name: Mapped[str] = mapped_column(String(200))
     base_url: Mapped[str] = mapped_column(Text)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
