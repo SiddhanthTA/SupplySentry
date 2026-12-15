@@ -45,7 +45,7 @@ contacting UKMTO or modifying the input file.
 From \`backend/\`:
 
 \`\`\`powershell
-python scripts/validate_ukmto_dataset.py --input path\\to\\ukmto.json
+python -m scripts.validate_ukmto_dataset --input path\\to\\ukmto.json
 \`\`\`
 
 By default, the report is written to

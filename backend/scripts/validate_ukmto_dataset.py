@@ -1,7 +1,7 @@
 """Validate a historical UKMTO JSON snapshot against the conservative normalizer.
 
 Run from backend/:
-    python scripts/validate_ukmto_dataset.py --input path/to/ukmto.json
+    python -m scripts.validate_ukmto_dataset --input path/to/ukmto.json
 
 The input is never modified. A machine-readable report is written separately.
 """
