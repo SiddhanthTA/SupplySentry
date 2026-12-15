@@ -30,10 +30,28 @@ surfaced as UKMTOAccessDeniedError so a failed fetch is visible.
 - Preserve decoded source records and retrieval timestamp.
 - Normalize known fields into source observations without interpreting them
   as verified events.
+- Persist source observations and collection-run metadata in PostgreSQL.
 
-## Not implemented here
+## Database persistence
 
-- Database persistence or fetch-history tables.
+The backend defines `data_sources`, `collection_runs` and `source_observations`.
+Raw JSON is retained. Identical payloads are deduplicated by a SHA-256 hash;
+a changed payload is stored as a new observation version. The service does not
+commit the caller's SQLAlchemy transaction.
+
+From the backend directory, apply the schema migration:
+
+```powershell
+alembic upgrade head
+```
+
+Then perform one explicit live fetch and persist operation:
+
+```powershell
+python -m scripts.ingest_ukmto_once
+```
+
+The one-shot command is not a scheduler. It only runs when explicitly invoked.
 - Polling schedules, retries, rate-limit policy or alerting.
 - Event extraction, event verification, evidence correlation or company
   exposure.
