@@ -2,44 +2,44 @@
 
 These scripts are exploratory feasibility tests, not the production connector. They do not modify application code or write to the project database.
 
-Dependency: `requests` (already used by the backend UKMTO connector). Run commands from the repository root with the project virtual environment active.
+Dependency: \`requests\` (already used by the backend UKMTO connector). Run commands from the repository root with the project virtual environment active.
 
 ## Batch 2: Geographic coverage and forecast horizon
 
 Run:
 
-```powershell
+\`\`\`powershell
 python experiments/open_meteo/batch2_geographic_horizon.py
-```
+\`\`\`
 
 Tests:
 1. Request 16 forecast days at ten exploratory coordinates, including Gulf of Suez, Red Sea and Mediterranean samples.
 2. Compare 8, 10, 12 and 16 forecast days at East China Sea and Gulf of Suez samples.
 3. Repeat 8-day requests at Gulf of Suez, Eastern Mediterranean and Western Mediterranean samples.
 
-All requests ask for eleven hourly marine variables and use UTC plus `cell_selection=sea`.
+All requests ask for eleven hourly marine variables and use UTC plus \`cell_selection=sea\`.
 
-Output: `experiments/open_meteo/results_batch2/`, containing raw JSON responses and `batch2_summary.json`.
+Output: \`experiments/open_meteo/results_batch2/\`, containing raw JSON responses and \`batch2_summary.json\`.
 
 ## Batch 3: Missing-data and grid-selection investigation
 
 Run:
 
-```powershell
+\`\`\`powershell
 python experiments/open_meteo/batch3_missing_data_investigation.py
-```
+\`\`\`
 
 Tests:
 1. Re-test the original Gulf of Suez and Western Mediterranean points.
 2. Test nearby exploratory points around each of those locations.
 3. Include Eastern Mediterranean and Suez southern-approach reference points.
-4. Compare the documented `cell_selection` modes: `sea`, `nearest` and `land`.
+4. Compare the documented \`cell_selection\` modes: \`sea\`, \`nearest\` and \`land\`.
 5. Request eight forecast days for all eleven hourly variables at each point/mode combination.
 
 The batch performs 30 sequential requests. A short pause is included between requests. It records HTTP status, response shape, returned grid coordinates, elevation, timestamps, array alignment, per-variable units and non-null/null counts. Raw JSON responses are retained for inspection.
 
 **Important interpretation rules**
-- `sea` prefers a sea grid cell; `nearest` selects the nearest possible grid cell; `land` prefers a land grid cell. These are documented API selection modes.
+- \`sea\` prefers a sea grid cell; \`nearest\` selects the nearest possible grid cell; \`land\` prefers a land grid cell. These are documented API selection modes.
 - Land-mode results are diagnostic only. They must not be treated as marine forecasts or used as substitutes for missing sea data.
 - A change in returned grid coordinates does not prove that the selected cell is suitable for the intended marine use.
 - Null values are counted and preserved, never replaced with zero.
@@ -48,7 +48,34 @@ The batch performs 30 sequential requests. A short pause is included between req
 - An HTTP 200 response does not imply complete or operationally useful forecast values.
 - The script does not silently substitute another coordinate, infer vessel position, or write to the database.
 
-Output: `experiments/open_meteo/results_batch3/`, containing one raw JSON response per valid JSON response and `batch3_summary.json`.
+Output: \`experiments/open_meteo/results_batch3/\`, containing one raw JSON response per valid JSON response and \`batch3_summary.json\`.
+
+## Batch 4: Route-corridor coverage validation
+
+Run:
+
+\`\`\`powershell
+python experiments/open_meteo/batch4_route_coverage.py
+\`\`\`
+
+Purpose: check whether the marine variables tested so far are available at representative offshore sample points along both intended East Asia-to-Europe corridors:
+- Suez corridor: East China Sea, South China Sea, Singapore region, Indian Ocean, Arabian Sea, Gulf of Aden, Red Sea, Suez southern approach, Mediterranean and eastern Atlantic.
+- Cape corridor: East China Sea, South China Sea, Singapore region, Indian Ocean, southern Indian Ocean, waters south of Africa, South Atlantic and North Atlantic.
+
+The batch performs 26 sequential requests (14 Suez-corridor samples and 12 Cape-corridor samples). Each request uses an eight-day forecast, UTC and \`cell_selection=sea\`, and requests all eleven hourly variables.
+
+For every sample it records HTTP status, response shape, requested and returned coordinates, elevation, timestamps, array alignment, per-variable units, numeric/null counts and raw JSON. The summary also calculates aggregate completeness per variable for each corridor.
+
+**Important interpretation rules**
+- Coordinates are representative offshore samples for feasibility testing. They are not validated vessel tracks, port calls, waypoints or navigational recommendations.
+- The Suez Canal itself is not treated as a resolvable open-water forecast point. This test samples the southern approach and nearby broad corridor instead.
+- Some samples are shared between the two broad route corridors. This makes the corridor summaries useful for coverage comparison, not independent route-performance measurements.
+- \`cell_selection=sea\` is used consistently. The API-returned grid coordinates must still be checked; a requested coordinate is not proof of the returned cell's suitability.
+- Null values remain null. A missing variable must not be interpreted as zero or as safe conditions.
+- Aggregate completeness is a descriptive measure of returned values, not a forecast-accuracy score or risk score.
+- The test does not calculate route geometry, ETA, navigational safety, shipment delay, or commercial-use permission.
+
+Output: \`experiments/open_meteo/results_batch4/\`, containing one raw JSON response per valid JSON response and \`batch4_summary.json\`.
 
 ## Shared limitations
 
