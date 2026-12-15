@@ -55,7 +55,13 @@ def collect_marine_locations(
                 session, client, location.latitude, location.longitude,
                 forecast_days=forecast_days, variables=variables,
             )
-            results.append({**base, "status": "succeeded", **collection})
+            collection_status = collection.pop("collection_status", "succeeded")
+            results.append({
+                **base,
+                "status": "partial" if collection_status == "partial" else "succeeded",
+                **collection,
+                "collection_status": collection_status,
+            })
         except Exception as exc:
             results.append({
                 **base,
@@ -64,13 +70,17 @@ def collect_marine_locations(
             })
 
     succeeded = sum(item["status"] == "succeeded" for item in results)
-    failed = len(results) - succeeded
-    status = "succeeded" if failed == 0 else "failed" if succeeded == 0 else "partial"
+    partial = sum(item["status"] == "partial" for item in results)
+    failed = sum(item["status"] == "failed" for item in results)
+    status = "failed" if failed == len(results) else (
+        "partial" if failed or partial else "succeeded"
+    )
 
     return {
         "status": status,
         "locations_total": len(results),
         "locations_succeeded": succeeded,
+        "locations_partial": partial,
         "locations_failed": failed,
         "measurements_processed": sum(
             int(item.get("measurements_fetched", 0)) for item in results
