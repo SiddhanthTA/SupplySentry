@@ -1,15 +1,15 @@
-"""HTTP client for the discovered UKMTO incident endpoint.
+"""Synchronous client for the discovered UKMTO incident endpoint.
 
-The endpoint is undocumented and returned HTTP 403 in a later feasibility
-retest. This client therefore reports access failures explicitly and does
-not attempt to bypass access controls or silently fall back to another URL.
+Live testing on 15 December 2026 succeeded with requests (HTTP 200, 235
+records). An HTTPX request from the same environment received HTTP 403.
+The endpoint remains undocumented; success does not guarantee future access
+or establish permission for automated production use.
 """
-
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-import httpx
+import requests
 
 DEFAULT_UKMTO_ENDPOINT = "https://sccd.royalnavy.mod.uk/api/ukmto/all"
 
@@ -29,7 +29,6 @@ class UKMTOInvalidPayloadError(UKMTOFetchError):
 @dataclass(frozen=True, slots=True)
 class UKMTOFetchBatch:
     """One successful endpoint response, retained before event interpretation."""
-
     source_url: str
     fetched_at: datetime
     http_status: int
@@ -44,47 +43,54 @@ class UKMTOClient:
         self,
         endpoint_url: str = DEFAULT_UKMTO_ENDPOINT,
         timeout_seconds: float = 10.0,
-        http_client: httpx.Client | None = None,
+        session: requests.Session | None = None,
     ) -> None:
         if timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be greater than zero")
         self.endpoint_url = endpoint_url
-        self._owns_client = http_client is None
-        self._http = http_client or httpx.Client(
-            timeout=httpx.Timeout(timeout_seconds),
-            follow_redirects=True,
-            headers={"Accept": "application/json"},
-        )
+        self.timeout_seconds = timeout_seconds
+        self._owns_session = session is None
+        self._session = session or requests.Session()
+        self._session.headers.update({"Accept": "application/json"})
 
     def fetch_incidents(self) -> UKMTOFetchBatch:
-        """Fetch the current incident snapshot without retrying or bypassing blocks."""
+        """Fetch the current snapshot without retries or access workarounds."""
         try:
-            response = self._http.get(self.endpoint_url)
-        except httpx.HTTPError as exc:
-            raise UKMTOFetchError(f"UKMTO request failed: {exc.__class__.__name__}") from exc
+            response = self._session.get(
+                self.endpoint_url,
+                timeout=self.timeout_seconds,
+            )
+        except requests.RequestException as exc:
+            raise UKMTOFetchError(
+                f"UKMTO request failed: {exc.__class__.__name__}"
+            ) from exc
 
         if response.status_code == 403:
             raise UKMTOAccessDeniedError(
-                "UKMTO endpoint returned HTTP 403. Automated access is currently refused."
+                "UKMTO endpoint returned HTTP 403. Access was refused."
             )
-        if response.status_code < 200 or response.status_code >= 300:
-            raise UKMTOFetchError(f"UKMTO endpoint returned HTTP {response.status_code}.")
+        if not 200 <= response.status_code < 300:
+            raise UKMTOFetchError(
+                f"UKMTO endpoint returned HTTP {response.status_code}."
+            )
 
         try:
             payload = response.json()
         except ValueError as exc:
-            raise UKMTOInvalidPayloadError("UKMTO response was not valid JSON.") from exc
+            raise UKMTOInvalidPayloadError(
+                "UKMTO response was not valid JSON."
+            ) from exc
 
-        if not isinstance(payload, list) or any(not isinstance(item, dict) for item in payload):
+        if not isinstance(payload, list) or any(
+            not isinstance(item, dict) for item in payload
+        ):
             raise UKMTOInvalidPayloadError(
                 "Expected a JSON array containing only incident objects."
             )
 
-        # Keep the decoded response intact. Normalization is a separate step and
-        # must never replace or discard the source payload.
         records = list(payload)
         return UKMTOFetchBatch(
-            source_url=str(response.url),
+            source_url=response.url or self.endpoint_url,
             fetched_at=datetime.now(UTC),
             http_status=response.status_code,
             records=records,
@@ -92,9 +98,9 @@ class UKMTOClient:
         )
 
     def close(self) -> None:
-        """Close the HTTP session only when this client created it."""
-        if self._owns_client:
-            self._http.close()
+        """Close the session only when this client created it."""
+        if self._owns_session:
+            self._session.close()
 
     def __enter__(self) -> "UKMTOClient":
         return self
