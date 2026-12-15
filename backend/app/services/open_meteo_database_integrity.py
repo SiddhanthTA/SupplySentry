@@ -100,6 +100,26 @@ def verify_snapshot_integrity(
         issues.append("requested_coordinates_out_of_range")
     if not -90 <= snapshot.returned_latitude <= 90 or not -180 <= snapshot.returned_longitude <= 180:
         issues.append("returned_coordinates_out_of_range")
+    request_lat = snapshot.request_parameters.get("latitude")
+    request_lon = snapshot.request_parameters.get("longitude")
+    if request_lat is not None and float(request_lat) != snapshot.requested_latitude:
+        issues.append("requested_latitude_does_not_match_request_parameters")
+    if request_lon is not None and float(request_lon) != snapshot.requested_longitude:
+        issues.append("requested_longitude_does_not_match_request_parameters")
+    payload_lat = snapshot.raw_payload.get("latitude")
+    payload_lon = snapshot.raw_payload.get("longitude")
+    if payload_lat is None or float(payload_lat) != snapshot.returned_latitude:
+        issues.append("returned_latitude_does_not_match_source_payload")
+    if payload_lon is None or float(payload_lon) != snapshot.returned_longitude:
+        issues.append("returned_longitude_does_not_match_source_payload")
+    forecast_days = snapshot.request_parameters.get("forecast_days")
+    expected_timestamp_count = (
+        int(forecast_days) * 24
+        if isinstance(forecast_days, (int, float)) and int(forecast_days) == forecast_days
+        else None
+    )
+    if expected_timestamp_count is not None and len(raw_times) != expected_timestamp_count:
+        issues.append("source_timestamp_count_does_not_match_forecast_horizon")
 
     variable_counts: dict[str, dict[str, int]] = {}
     for variable in sorted(set(variables) | {row.variable for row in rows}):
@@ -122,6 +142,7 @@ def verify_snapshot_integrity(
             "longitude": snapshot.returned_longitude,
         },
         "source_timestamps": len(raw_times),
+        "expected_timestamps_from_horizon": expected_timestamp_count,
         "expected_variables": variables,
         "expected_measurement_rows": len(expected_cells),
         "stored_measurement_rows": len(rows),
