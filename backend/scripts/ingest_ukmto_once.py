@@ -23,7 +23,6 @@ def main() -> None:
         with UKMTOClient() as client:
             batch = client.fetch_incidents()
     except Exception as exc:
-        # Record the failed attempt in a separate transaction.
         with SessionLocal() as session:
             fail_ukmto_collection(session, run_id, exc)
             session.commit()
@@ -35,11 +34,10 @@ def main() -> None:
                 session, batch, collection_run_id=run_id
             )
             session.commit()
-        except Exception:
+        except Exception as exc:
             session.rollback()
-            # The fetch succeeded but persistence failed. Mark the run failed
-            # in a fresh transaction so the audit row is not left "running".
-            fail_ukmto_collection(session, run_id, RuntimeError("Persistence failed"))
+            # Preserve the actual persistence exception in the audit record.
+            fail_ukmto_collection(session, run_id, exc)
             session.commit()
             raise
 
