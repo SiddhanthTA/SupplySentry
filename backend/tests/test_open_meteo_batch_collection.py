@@ -139,3 +139,24 @@ def test_duplicate_location_ids_are_rejected_before_requests():
         collect_marine_locations(session, client, locations)
 
     client.fetch_forecast.assert_not_called()
+
+def test_null_measurements_are_reported_as_partial_not_full_success():
+    session = db_session()
+    client = Mock()
+    partial = good_batch(10.0, 70.0)
+    partial.raw_payload["hourly"]["wave_height"] = [None]
+    client.fetch_forecast.side_effect = [partial, good_batch(12.0, 72.0)]
+
+    result = collect_marine_locations(
+        session, client, sample_locations(), variables=("wave_height",)
+    )
+
+    assert result["status"] == "partial"
+    assert result["locations_succeeded"] == 1
+    assert result["locations_partial"] == 1
+    assert result["locations_failed"] == 0
+    assert result["results"][0]["status"] == "partial"
+    assert result["results"][0]["collection_status"] == "partial"
+    assert result["results"][1]["status"] == "succeeded"
+    runs = session.scalars(select(CollectionRun).order_by(CollectionRun.id)).all()
+    assert [run.status for run in runs] == ["partial", "succeeded"]
