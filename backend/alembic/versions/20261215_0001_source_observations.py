@@ -28,7 +28,6 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.UniqueConstraint("source_key", name="uq_data_sources_source_key"),
     )
-    op.create_index("ix_data_sources_source_key", "data_sources", ["source_key"], unique=True)
 
     op.create_table(
         "collection_runs",
@@ -124,5 +123,4 @@ def downgrade() -> None:
     op.drop_table("source_observations")
     op.drop_index("ix_collection_runs_data_source_id", table_name="collection_runs")
     op.drop_table("collection_runs")
-    op.drop_index("ix_data_sources_source_key", table_name="data_sources")
     op.drop_table("data_sources")
