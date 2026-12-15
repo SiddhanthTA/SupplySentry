@@ -52,7 +52,11 @@ def seed_snapshot(session, *, latitude=30.0, longitude=125.0):
         returned_longitude=longitude - 0.04,
         elevation=0.0,
         timezone="GMT",
-        request_parameters={"hourly": ",".join(variables), "forecast_days": 8},
+        request_parameters={
+            "hourly": ",".join(variables),
+            "latitude": latitude,
+            "longitude": longitude,
+        },
         source_metadata={},
         quality={},
         raw_payload=payload,
@@ -156,3 +160,40 @@ def test_report_checks_latest_snapshot_for_each_configured_location():
     assert report["locations_total"] == 2
     assert report["locations_passed"] == 1
     assert report["locations_missing"] == 1
+
+
+def test_integrity_detects_unexpected_measurement_cell():
+    session = make_session()
+    snapshot = seed_snapshot(session)
+    session.add(MarineForecastMeasurement(
+        snapshot_id=snapshot.id,
+        valid_at=datetime(2026, 12, 15, 2, tzinfo=UTC),
+        variable="wave_height",
+        value=3.0,
+        unit="m",
+    ))
+    session.commit()
+    report = verify_snapshot_integrity(session, snapshot)
+    assert report["status"] == "failed"
+    assert report["unexpected_measurement_cells"] == 1
+
+
+def test_integrity_detects_requested_and_returned_coordinate_mismatch():
+    session = make_session()
+    snapshot = seed_snapshot(session)
+    snapshot.request_parameters["latitude"] = 31.0
+    snapshot.raw_payload["longitude"] = 126.0
+    session.commit()
+    report = verify_snapshot_integrity(session, snapshot)
+    assert "requested_latitude_does_not_match_request_parameters" in report["issues"]
+    assert "returned_longitude_does_not_match_source_payload" in report["issues"]
+
+
+def test_integrity_checks_timestamp_count_against_forecast_horizon():
+    session = make_session()
+    snapshot = seed_snapshot(session)
+    snapshot.request_parameters["forecast_days"] = 8
+    session.commit()
+    report = verify_snapshot_integrity(session, snapshot)
+    assert "source_timestamp_count_does_not_match_forecast_horizon" in report["issues"]
+    assert report["expected_timestamps_from_horizon"] == 192
