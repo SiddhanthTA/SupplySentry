@@ -81,7 +81,8 @@ def persist_marine_forecast(session: Session, forecast: NormalizedMarineForecast
     session.flush()
     return {"snapshot_status": "inserted" if inserted else "unchanged",
             "measurements_fetched": len(forecast.measurements),
-            "collection_run_id": run.id}
+            "collection_run_id": run.id,
+            "collection_status": run.status}
 
 
 def fail_marine_collection(session: Session, run_id: int, error: Exception) -> None:
