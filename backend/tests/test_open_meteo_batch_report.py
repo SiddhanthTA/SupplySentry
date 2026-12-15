@@ -239,3 +239,20 @@ def test_report_rejects_negative_elapsed_interval():
             session, batch, started_at=started,
             finished_at=started - timedelta(seconds=1),
         )
+
+def test_partial_location_is_included_in_database_quality_report():
+    session = make_session()
+    run, _ = seed_successful_location(session)
+    partial = {
+        **success_item(run.id),
+        "status": "partial",
+        "collection_status": "partial",
+    }
+
+    report = build_location_report(session, partial)
+
+    assert report["status"] == "partial"
+    assert report["collection_run"]["status"] == "partial"
+    assert report["database_verification"]["variables"]["wave_height"] == {
+        "stored_rows": 2, "non_null_values": 1, "null_values": 1
+    }
