@@ -181,8 +181,14 @@ def test_integrity_detects_unexpected_measurement_cell():
 def test_integrity_detects_requested_and_returned_coordinate_mismatch():
     session = make_session()
     snapshot = seed_snapshot(session)
-    snapshot.request_parameters["latitude"] = 31.0
-    snapshot.raw_payload["longitude"] = 126.0
+    snapshot.request_parameters = {
+        **snapshot.request_parameters,
+        "latitude": 31.0,
+    }
+    snapshot.raw_payload = {
+        **snapshot.raw_payload,
+        "longitude": 126.0,
+    }
     session.commit()
     report = verify_snapshot_integrity(session, snapshot)
     assert "requested_latitude_does_not_match_request_parameters" in report["issues"]
@@ -192,7 +198,10 @@ def test_integrity_detects_requested_and_returned_coordinate_mismatch():
 def test_integrity_checks_timestamp_count_against_forecast_horizon():
     session = make_session()
     snapshot = seed_snapshot(session)
-    snapshot.request_parameters["forecast_days"] = 8
+    snapshot.request_parameters = {
+        **snapshot.request_parameters,
+        "forecast_days": 8,
+    }
     session.commit()
     report = verify_snapshot_integrity(session, snapshot)
     assert "source_timestamp_count_does_not_match_forecast_horizon" in report["issues"]
