@@ -268,7 +268,7 @@ def compare_sessions(
                 "changed_numeric_pairs": changed,
                 "mean_absolute_forecast_revision": round(sum(differences) / len(differences), 6) if differences else None,
                 "maximum_absolute_forecast_revision": round(max(differences), 6) if differences else None,
-                "unit": current.get("hourly_units", {}).get(variable),
+                "unit": current_item.get("hourly_units", {}).get(variable),
             }
 
         comparison["locations"][name] = location_result
